@@ -1,23 +1,43 @@
 <?php
 include 'config/database.php';
-session_start();
+/** @var mysqli $conn */
+include 'includes/security.php';
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $username = $_POST['username'];
-    $password = md5($_POST['password']); // Celah: Hashing MD5 mudah di-crack
+mt_start_secure_session();
 
-    // Celah: Query rentan SQL Injection jika tidak di-escape
-    $sql = "SELECT * FROM users WHERE username='$username' AND password='$password'";
-    $result = mysqli_query($conn, $sql);
+$error = '';
 
-    if (mysqli_num_rows($result) > 0) {
-        $_SESSION['user'] = $username;
-        header("Location: dashboard.php");
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $username = trim($_POST['username'] ?? '');
+    $password = $_POST['password'] ?? '';
+
+    if ($username === '' || $password === '') {
+        $error = 'Username dan password wajib diisi.';
     } else {
-        echo "Login Gagal!";
+        $stmt = mysqli_prepare($conn, 'SELECT id, username, password, role FROM users WHERE username = ? LIMIT 1');
+        mysqli_stmt_bind_param($stmt, 's', $username);
+        mysqli_stmt_execute($stmt);
+        $result = mysqli_stmt_get_result($stmt);
+        $user = $result ? mysqli_fetch_assoc($result) : null;
+
+        if ($user && password_verify($password, $user['password'])) {
+            session_regenerate_id(true);
+            $_SESSION['user_id'] = (int) $user['id'];
+            $_SESSION['user'] = $user['username'];
+            $_SESSION['role'] = $user['role'];
+            $_SESSION['last_login'] = time();
+
+            header('Location: dashboard.php');
+            exit();
+        }
+
+        $error = 'Login gagal. Kredensial tidak valid.';
     }
 }
 ?>
+<?php if ($error !== ''): ?>
+    <p style="color:red;"><?php echo mt_escape($error); ?></p>
+<?php endif; ?>
 <form method="POST">
     Username: <input type="text" name="username"><br>
     Password: <input type="password" name="password"><br>

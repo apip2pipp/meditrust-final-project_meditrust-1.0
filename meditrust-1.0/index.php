@@ -1,4 +1,7 @@
-<?php session_start(); ?>
+<?php
+include 'includes/security.php';
+mt_start_secure_session();
+?>
 <h1>Selamat Datang di MediTrust</h1>
 <p>Sistem Manajemen Rekam Medis Terintegrasi.</p>
 <?php if(!isset($_SESSION['user'])): ?>
